@@ -1,0 +1,99 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  accounts      Account[]
+  sessions      Session[]
+  scans         Scan[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+model Scan {
+  id              String          @id @default(cuid())
+  userId          String
+  target          String          // URL, IP ou domaine
+  targetType      String          // "url" | "ip" | "domain"
+  status          String          @default("pending") // pending | running | completed | failed
+  score           Int?            // 0-100 security score
+  duration        Int?            // ms
+  createdAt       DateTime        @default(now())
+  completedAt     DateTime?
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vulnerabilities Vulnerability[]
+  metadata        ScanMetadata?
+}
+
+model Vulnerability {
+  id          String   @id @default(cuid())
+  scanId      String
+  severity    String   // critical | high | medium | low | info
+  category    String   // ssl | headers | dns | ports | injection | etc.
+  title       String
+  description String
+  evidence    String?
+  remediation String?
+  cvss        Float?
+  cve         String?
+  createdAt   DateTime @default(now())
+  scan        Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+}
+
+model ScanMetadata {
+  id             String   @id @default(cuid())
+  scanId         String   @unique
+  ip             String?
+  hostname       String?
+  server         String?
+  techStack      String?  // JSON stringified
+  openPorts      String?  // JSON stringified
+  sslInfo        String?  // JSON stringified
+  headers        String?  // JSON stringified
+  dnsRecords     String?  // JSON stringified
+  responseTime   Int?
+  statusCode     Int?
+  scan           Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+}
